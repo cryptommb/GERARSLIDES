@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Presentation Generator - MVP</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* FORM PANEL */
+        .form-panel {
+            width: 350px;
+            background: #fff;
+            padding: 24px;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            display: none;
+        }
+
+        .form-panel.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-panel h2 {
+            font-size: 18px;
+            margin-bottom: 20px;
+            color: #667eea;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn-generate {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 20px;
+            transition: transform 0.2s;
+        }
+
+        .btn-generate:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-generate:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(102, 126, 234, 0.2);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* MAIN EDITOR */
+        .editor-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: white;
+        }
+
+        .editor-header {
+            background: #f8f9fa;
+            padding: 16px 24px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .editor-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .editor-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        .btn:hover {
+            background: #764ba2;
+        }
+
+        .btn.secondary {
+            background: #e0e0e0;
+            color: #333;
+        }
+
+        .btn.secondary:hover {
+            background: #d0d0d0;
+        }
+
+        .btn.small {
+            padding: 6px 12px;
+            font-size: 11px;
+        }
+
+        .theme-selector {
+            display: flex;
+            gap: 8px;
+        }
+
+        .theme-btn {
+            width: 24px;
+            height: 24px;
+            border: 2px solid transparent;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .theme-btn.active {
+            border-color: #333;
+        }
+
+        /* EDITOR CONTENT */
+        .editor-content {
+            display: flex;
+            flex: 1;
+            gap: 20px;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 120px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .slide-thumbnail {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #f0f0f0;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            cursor: pointer;
+            padding: 8px;
+            font-size: 10px;
+            color: #666;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            transition: all 0.2s;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .slide-thumbnail:hover {
+            border-color: #667eea;
+            background: #f8f8ff;
+        }
+
+        .slide-thumbnail.active {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+            font-weight: 600;
+        }
+
+        /* MAIN SLIDE */
+        .slide-view {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f8f9fa;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .slide {
+            width: 90%;
+            max-width: 1000px;
+            aspect-ratio: 16/9;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            display: flex;
+            flex-direction: column;
+            padding: 60px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .slide.theme-corporate {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .slide.theme-minimal {
+            background: white;
+            color: #333;
+            border: 1px solid #e0e0e0;
+        }
+
+        .slide.theme-dark {
+            background: #1a1a1a;
+            color: white;
+        }
+
+        .slide.theme-green {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .slide-image {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 40%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.8;
+        }
+
+        .slide-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+            max-width: 60%;
+        }
+
+        .slide-title {
+            font-size: 48px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            line-height: 1.2;
+            min-height: 60px;
+        }
+
+        .slide-title[contenteditable] {
+            cursor: text;
+            outline: 2px dashed rgba(255,255,255,0.3);
+            padding: 10px;
+            border-radius: 4px;
+        }
+
+        .slide-subtitle {
+            font-size: 24px;
+            opacity: 0.9;
+            margin-bottom: 30px;
+            line-height: 1.4;
+            min-height: 40px;
+        }
+
+        .slide-subtitle[contenteditable] {
+            cursor: text;
+            outline: 2px dashed rgba(255,255,255,0.3);
+            padding: 10px;
+            border-radius: 4px;
+        }
+
+        .slide-bullets {
+            list-style: none;
+        }
+
+        .slide-bullets li {
+            font-size: 18px;
+            margin-bottom: 12px;
+            padding-left: 25px;
+            position: relative;
+            line-height: 1.4;
+        }
+
+        .slide-bullets li:before {
+            content: "▪";
+            position: absolute;
+            left: 0;
+            color: rgba(255,255,255,0.7);
+        }
+
+        .slide.theme-minimal .slide-bullets li:before {
+            color: #667eea;
+        }
+
+        .slide-bullets li[contenteditable] {
+            cursor: text;
+            outline: 2px dashed rgba(255,255,255,0.3);
+            padding: 10px;
+            border-radius: 4px;
+        }
+
+        /* NAVIGATION */
+        .slide-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+            color: #666;
+            font-size: 12px;
+        }
+
+        .nav-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .nav-btn:hover {
+            background: #764ba2;
+        }
+
+        .nav-btn:disabled {
+            background: #ddd;
+            cursor: not-allowed;
+        }
+
+        /* MODAL */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 500px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .modal-content h3 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .modal-content input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .modal-content input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        /* PRESENTATION MODE */
+        .presentation-mode {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #000;
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .presentation-mode.active {
+            display: flex;
+        }
+
+        .presentation-slide {
+            width: 95%;
+            height: 95%;
+            background: white;
+            border-radius: 8px;
+        }
+
+        .close-presentation {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1001;
+        }
+
+        /* EMPTY STATE */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #999;
+            gap: 20px;
+        }
+
+        .empty-state-icon {
+            font-size: 64px;
+            opacity: 0.3;
+        }
+
+        .empty-state-text {
+            font-size: 16px;
+            text-align: center;
+        }
+
+        .btn-open-form {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        /* SCROLLBAR */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #ddd;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #bbb;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 1024px) {
+            .form-panel {
+                width: 280px;
+            }
+            .slide {
+                padding: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- FORM PANEL -->
+        <div class="form-panel" id="formPanel">
+            <h2>Criar Apresentação</h2>
+            
+            <div class="form-group">
+                <label>API Key Claude (já inserida) ✓</label>
+                <input type="password" id="apiKey" placeholder="Pré-configurada no arquivo" disabled style="background: #f0f0f0; color: #999;">
+            </div>
+
+            <div class="form-group">
+                <label>Nome da Empresa</label>
+                <input type="text" id="companyName" placeholder="Ex: Acme Corp">
+            </div>
+
+            <div class="form-group">
+                <label>Segmento</label>
+                <input type="text" id="segment" placeholder="Ex: Consultoria">
+            </div>
+
+            <div class="form-group">
+                <label>Objetivo da Apresentação</label>
+                <textarea id="objective" placeholder="Ex: Apresentar nova solução..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Público-alvo</label>
+                <input type="text" id="audience" placeholder="Ex: CTOs, Gestores">
+            </div>
+
+            <div class="form-group">
+                <label>Quantidade de Slides</label>
+                <select id="slideCount">
+                    <option value="5">5 slides</option>
+                    <option value="8">8 slides</option>
+                    <option value="10">10 slides</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Tom da Apresentação</label>
+                <select id="tone">
+                    <option value="corporativo">Corporativo</option>
+                    <option value="inovador">Inovador</option>
+                    <option value="consultivo">Consultivo</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Serviços/Produtos</label>
+                <textarea id="services" placeholder="Ex: Consultoria, Desenvolvimento..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Problema do Cliente</label>
+                <textarea id="problem" placeholder="Ex: Falta de automação..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Solução Oferecida</label>
+                <textarea id="solution" placeholder="Ex: Plataforma integrada..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Diferenciais</label>
+                <textarea id="differentials" placeholder="Ex: IA integrada, suporte 24/7..."></textarea>
+            </div>
+
+            <button class="btn-generate" id="generateBtn" onclick="generatePresentation()">
+                Gerar Apresentação
+            </button>
+        </div>
+
+        <!-- EDITOR PANEL -->
+        <div class="editor-panel">
+            <div class="editor-header">
+                <span class="editor-title" id="editorTitle">Nova Apresentação</span>
+                <div class="editor-controls">
+                    <button class="btn secondary small" onclick="toggleFormPanel()">📋 Dados</button>
+                    <button class="btn secondary small" onclick="saveToLocalStorage()">💾 Salvar</button>
+                    <button class="btn small" onclick="startPresentation()">▶ Apresentar</button>
+                </div>
+            </div>
+
+            <div class="editor-content" id="editorContent">
+                <div class="empty-state">
+                    <div class="empty-state-icon">📊</div>
+                    <div class="empty-state-text">Nenhuma apresentação carregada</div>
+                    <button class="btn-open-form" onclick="toggleFormPanel()">Criar Apresentação</button>
+                </div>
+            </div>
+
+            <div class="slide-nav" id="slideNav" style="display: none; padding: 0 20px; margin-bottom: 20px;">
+                <button class="nav-btn" id="prevBtn" onclick="previousSlide()">←</button>
+                <span id="slideCounter">1 / 1</span>
+                <button class="nav-btn" id="nextBtn" onclick="nextSlide()">→</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div class="modal" id="settingsModal">
+        <div class="modal-content">
+            <h3>⚙️ Configurações</h3>
+            <label style="display: block; font-weight: 600; margin-bottom: 10px;">API Key Claude</label>
+            <input type="password" id="settingsApiKey" placeholder="sk-ant-...">
+            <div class="modal-buttons">
+                <button class="btn secondary" onclick="closeSettings()">Cancelar</button>
+                <button class="btn" onclick="saveSettings()">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRESENTATION MODE -->
+    <div class="presentation-mode" id="presentationMode">
+        <button class="close-presentation" onclick="endPresentation()">✕</button>
+        <div class="presentation-slide" id="presentationSlide"></div>
+    </div>
+
+    <script>
+        // STATE
+        let currentPresentation = null;
+        let currentSlideIndex = 0;
+        let apiKey = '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';
+
+        // INIT
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('apiKey').value = '••••••••';
+            loadFromLocalStorage();
+            applyTheme('corporate');
+        });
+
+        // FORM PANEL TOGGLE
+        function toggleFormPanel() {
+            const formPanel = document.getElementById('formPanel');
+            formPanel.classList.toggle('active');
+        }
+
+        // GENERATE PRESENTATION
+        async function generatePresentation() {
+            const apiKeyValue = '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';
+
+            const generateBtn = document.getElementById('generateBtn');
+            generateBtn.disabled = true;
+            generateBtn.innerHTML = '<div class="spinner"></div>';
+
+            const formData = {
+                company: document.getElementById('companyName').value || 'Empresa',
+                segment: document.getElementById('segment').value || 'Consultoria',
+                objective: document.getElementById('objective').value || 'Apresentar solução',
+                audience: document.getElementById('audience').value || 'Executivos',
+                slideCount: document.getElementById('slideCount').value || '5',
+                tone: document.getElementById('tone').value || 'corporativo',
+                services: document.getElementById('services').value || 'Serviços',
+                problem: document.getElementById('problem').value || 'Desafios atuais',
+                solution: document.getElementById('solution').value || 'Solução inovadora',
+                differentials: document.getElementById('differentials').value || 'Qualidade superior'
+            };
+
+            try {
+                console.log('Iniciando geração de apresentação...');
+                
+                const requestBody = {
+                    model: 'claude-3-5-haiku-20241022',
+                    max_tokens: 1500,
+                    messages: [{
+                        role: 'user',
+                        content: `Generate ONLY valid JSON. Create ${formData.slideCount} slides about ${formData.company} (${formData.segment}). Objective: ${formData.objective}. Audience: ${formData.audience}. Services: ${formData.services}. Problem: ${formData.problem}. Solution: ${formData.solution}. Differentials: ${formData.differentials}. Return ONLY this JSON structure: {"theme":"corporate","slides":[{"title":"Title","subtitle":"Subtitle","bullets":["point1","point2"],"image":"keyword"}]}`
+                    }]
+                };
+
+                console.log('Enviando para API Anthropic...');
+                
+                const response = await fetch('https://api.anthropic.com/v1/messages', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-api-key': apiKeyValue,
+                        'anthropic-version': '2023-06-01'
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+
+                console.log('Status da resposta:', response.status);
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Erro na resposta:', errorText);
+                    throw new Error(`HTTP ${response.status}: ${errorText}`);
+                }
+
+                const data = await response.json();
+                console.log('Dados recebidos:', data);
+                
+                if (data.error) {
+                    throw new Error(data.error.message || 'Erro desconhecido');
+                }
+
+                if (!data.content || !data.content[0]) {
+                    throw new Error('Resposta inválida da API');
+                }
+
+                let content = data.content[0].text || '';
+                console.log('Conteúdo bruto:', content);
+                
+                // Limpar JSON
+                content = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+                console.log('Conteúdo limpo:', content);
+                
+                // Tentar fazer parse
+                currentPresentation = JSON.parse(content);
+                
+                if (!currentPresentation.slides || !Array.isArray(currentPresentation.slides)) {
+                    throw new Error('JSON não contém slides válidos');
+                }
+
+                console.log('Apresentação gerada com sucesso!', currentPresentation);
+                
+                currentSlideIndex = 0;
+                
+                // Save to localStorage
+                localStorage.setItem('lastPresentation', JSON.stringify(currentPresentation));
+                
+                // Render
+                renderPresentation();
+                toggleFormPanel();
+                alert('✅ Apresentação gerada com sucesso!');
+
+            } catch (error) {
+                console.error('Erro completo:', error);
+                console.error('Stack:', error.stack);
+                alert('❌ Erro: ' + error.message + '\n\nVerifique o console (F12) para mais detalhes.');
+            } finally {
+                generateBtn.disabled = false;
+                generateBtn.innerHTML = 'Gerar Apresentação';
+            }
+        }
+
+        // RENDER PRESENTATION
+        function renderPresentation() {
+            if (!currentPresentation || !currentPresentation.slides) {
+                alert('Apresentação inválida');
+                return;
+            }
+
+            const editorContent = document.getElementById('editorContent');
+            editorContent.innerHTML = `
+                <div class="sidebar" id="sidebar"></div>
+                <div class="slide-view" id="slideView"></div>
+            `;
+
+            // Create thumbnails
+            const sidebar = document.getElementById('sidebar');
+            currentPresentation.slides.forEach((slide, index) => {
+                const thumb = document.createElement('div');
+                thumb.className = 'slide-thumbnail' + (index === 0 ? ' active' : '');
+                thumb.textContent = slide.title.substring(0, 15) + '...';
+                thumb.onclick = () => goToSlide(index);
+                sidebar.appendChild(thumb);
+            });
+
+            // Show navigation
+            document.getElementById('slideNav').style.display = 'flex';
+            
+            // Update title
+            const company = currentPresentation.theme || 'Apresentação';
+            document.getElementById('editorTitle').textContent = company;
+
+            renderSlide();
+        }
+
+        // RENDER SLIDE
+        function renderSlide() {
+            const slide = currentPresentation.slides[currentSlideIndex];
+            const slideView = document.getElementById('slideView');
+
+            let bulletsHTML = '';
+            if (slide.bullets && Array.isArray(slide.bullets)) {
+                bulletsHTML = `<ul class="slide-bullets">${slide.bullets.map(b => 
+                    `<li contenteditable="true">${b}</li>`
+                ).join('')}</ul>`;
+            }
+
+            const imageUrl = slide.image ? `https://source.unsplash.com/featured/?${encodeURIComponent(slide.image)}` : '';
+            const theme = currentPresentation.theme || 'corporate';
+
+            slideView.innerHTML = `
+                <div class="slide theme-${theme}">
+                    ${imageUrl ? `<img src="${imageUrl}" class="slide-image" alt="${slide.image}" onerror="this.style.display='none'">` : ''}
+                    <div class="slide-content">
+                        <h1 class="slide-title" contenteditable="true">${slide.title}</h1>
+                        ${slide.subtitle ? `<h2 class="slide-subtitle" contenteditable="true">${slide.subtitle}</h2>` : ''}
+                        ${bulletsHTML}
+                    </div>
+                </div>
+            `;
+
+            updateNavigation();
+            updateThumbnails();
+            updateCounter();
+        }
+
+        // SLIDE NAVIGATION
+        function nextSlide() {
+            if (currentSlideIndex < currentPresentation.slides.length - 1) {
+                currentSlideIndex++;
+                renderSlide();
+            }
+        }
+
+        function previousSlide() {
+            if (currentSlideIndex > 0) {
+                currentSlideIndex--;
+                renderSlide();
+            }
+        }
+
+        function goToSlide(index) {
+            currentSlideIndex = index;
+            renderSlide();
+        }
+
+        function updateNavigation() {
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            prevBtn.disabled = currentSlideIndex === 0;
+            nextBtn.disabled = currentSlideIndex === currentPresentation.slides.length - 1;
+        }
+
+        function updateThumbnails() {
+            document.querySelectorAll('.slide-thumbnail').forEach((thumb, index) => {
+                thumb.classList.toggle('active', index === currentSlideIndex);
+            });
+        }
+
+        function updateCounter() {
+            document.getElementById('slideCounter').textContent = 
+                `${currentSlideIndex + 1} / ${currentPresentation.slides.length}`;
+        }
+
+        // PRESENTATION MODE
+        function startPresentation() {
+            if (!currentPresentation) return;
+            const mode = document.getElementById('presentationMode');
+            mode.classList.add('active');
+            showPresentationSlide();
+        }
+
+        function endPresentation() {
+            document.getElementById('presentationMode').classList.remove('active');
+        }
+
+        function showPresentationSlide() {
+            const slide = currentPresentation.slides[currentSlideIndex];
+            const presentationSlide = document.getElementById('presentationSlide');
+            const theme = currentPresentation.theme || 'corporate';
+            const imageUrl = slide.image ? `https://source.unsplash.com/featured/?${encodeURIComponent(slide.image)}` : '';
+
+            let bulletsHTML = '';
+            if (slide.bullets && Array.isArray(slide.bullets)) {
+                bulletsHTML = `<ul class="slide-bullets">${slide.bullets.map(b => 
+                    `<li>${b}</li>`
+                ).join('')}</ul>`;
+            }
+
+            presentationSlide.innerHTML = `
+                <div class="slide theme-${theme}" style="width: 100%; height: 100%; aspect-ratio: auto;">
+                    ${imageUrl ? `<img src="${imageUrl}" class="slide-image" alt="${slide.image}" onerror="this.style.display='none'">` : ''}
+                    <div class="slide-content">
+                        <h1 class="slide-title">${slide.title}</h1>
+                        ${slide.subtitle ? `<h2 class="slide-subtitle">${slide.subtitle}</h2>` : ''}
+                        ${bulletsHTML}
+                    </div>
+                </div>
+            `;
+
+            document.addEventListener('keydown', handlePresentationKeyboard);
+        }
+
+        function handlePresentationKeyboard(e) {
+            if (e.key === 'ArrowRight' || e.key === ' ') nextSlide();
+            if (e.key === 'ArrowLeft') previousSlide();
+            if (e.key === 'Escape') endPresentation();
+            showPresentationSlide();
+        }
+
+        // THEME SWITCHING
+        function applyTheme(themeName) {
+            if (currentPresentation) {
+                currentPresentation.theme = themeName;
+                renderSlide();
+                saveToLocalStorage();
+            }
+        }
+
+        // LOCAL STORAGE
+        function saveToLocalStorage() {
+            if (currentPresentation) {
+                localStorage.setItem('lastPresentation', JSON.stringify(currentPresentation));
+                localStorage.setItem('currentSlide', currentSlideIndex.toString());
+                alert('Apresentação salva!');
+            }
+        }
+
+        function loadFromLocalStorage() {
+            const saved = localStorage.getItem('lastPresentation');
+            if (saved) {
+                currentPresentation = JSON.parse(saved);
+                currentSlideIndex = parseInt(localStorage.getItem('currentSlide') || '0');
+                renderPresentation();
+            }
+        }
+
+        // SETTINGS
+        function openSettings() {
+            document.getElementById('settingsModal').classList.add('active');
+            document.getElementById('settingsApiKey').value = apiKey;
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.remove('active');
+        }
+
+        function saveSettings() {
+            const newKey = document.getElementById('settingsApiKey').value;
+            if (newKey) {
+                apiKey = newKey;
+                localStorage.setItem('apiKey', newKey);
+                document.getElementById('apiKey').value = newKey;
+                closeSettings();
+                alert('Configurações salvas!');
+            }
+        }
+
+        // KEYBOARD SHORTCUTS
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'n' && e.ctrlKey) {
+                toggleFormPanel();
+            }
+            if (e.key === 's' && e.ctrlKey) {
+                e.preventDefault();
+                saveToLocalStorage();
+            }
+        });
+    </script>
+</body>
+</html>
